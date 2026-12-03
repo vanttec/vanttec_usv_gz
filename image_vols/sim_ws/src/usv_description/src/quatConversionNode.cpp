@@ -53,8 +53,8 @@ public:
     this->declare_parameter("ref_alt", -20.740567168107255);
     
     // Extracted variances from gps measurements (based on SBG performance)
-    this->declare_parameter("variance_x", 0.28);
-    this->declare_parameter("variance_y", 0.30);
+    this->declare_parameter("variance_x", 0.0028);
+    this->declare_parameter("variance_y", 0.0030);
     this->declare_parameter("variance_z", 3.50);
 
     timer_gps = this->create_wall_timer(

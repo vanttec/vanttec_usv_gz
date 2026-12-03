@@ -401,7 +401,7 @@
       filename="gz-sim-thruster-system"
       name="gz::sim::systems::Thruster">
       <joint_name>left_engine_propeller_joint</joint_name>
-      <thrust_coefficient>0.0002</thrust_coefficient>
+      <thrust_coefficient>0.0001</thrust_coefficient>
       <fluid_density>1000</fluid_density>
       <propeller_diameter>0.1</propeller_diameter>
       <velocity_control>true</velocity_control>
