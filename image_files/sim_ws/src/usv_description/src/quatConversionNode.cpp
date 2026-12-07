@@ -1,3 +1,4 @@
+#include <cmath>
 #include <memory>
 #include <random>
 #include <sbg_driver/msg/detail/sbg_ekf_nav__struct.hpp>
@@ -45,9 +46,18 @@ public:
     this->declare_parameter("variance_x", 0.28);
     this->declare_parameter("variance_y", 0.30);
     this->declare_parameter("variance_z", 3.50);
+    // A real INS position error wanders slowly (multipath, SBAS corrections) instead
+    // of jumping at each fix: first-order Gauss-Markov with the variances above as its
+    // steady-state variance. 0 gives the old white noise.
+    this->declare_parameter("gps_noise_tau", 60.0);          // [s] estimate, measure with a static bag
+    // Slow heading bias (magnetometer / EKF heading). 1 deg moves a buoy at 20 m by 35 cm.
+    this->declare_parameter("heading_noise_std_deg", 0.3);
+    this->declare_parameter("heading_noise_tau", 30.0);       // [s]
 
+    // The real SBG outputs its EKF solution at 200 Hz (log_ekf_nav: 1). 50 Hz keeps
+    // the pose fresh enough that detections are not placed with a stale pose.
     timer_gps = this->create_wall_timer(
-      200ms, std::bind(&QuatConversionNode::gps_callback, this)
+      20ms, std::bind(&QuatConversionNode::gps_callback, this)
     );
 
     // Initialize publisher
@@ -70,17 +80,33 @@ private:
   void odom_callback(const nav_msgs::msg::Odometry::SharedPtr msg)
   {
 
-    // RCLCPP_INFO(this->get_logger(), "Calling back");
-    // 1. Extract the quaternion from the Odometry message
-    tf2::Quaternion q(
+    // Gazebo gives the body (FLU) attitude in ENU. The real SBG and
+    // usv_localization use the body (FRD) attitude in NED, the same frame as the
+    // position in /sbg/ekf_nav. Without this, yaw is 0 when the boat points east.
+    tf2::Quaternion q_enu(
       msg->pose.pose.orientation.x,
       msg->pose.pose.orientation.y,
       msg->pose.pose.orientation.z,
       msg->pose.pose.orientation.w);
+    const tf2::Quaternion enu_to_ned(M_SQRT1_2, M_SQRT1_2, 0.0, 0.0);
+    const tf2::Quaternion flu_to_frd(1.0, 0.0, 0.0, 0.0);
+    const rclcpp::Time now = this->now();
+    const double dt = last_odom_time_.nanoseconds() ? (now - last_odom_time_).seconds() : 0.0;
+    last_odom_time_ = now;
+    const double heading_err = gauss_markov(heading_bias_,
+      this->get_parameter("heading_noise_std_deg").as_double() * M_PI / 180.0,
+      this->get_parameter("heading_noise_tau").as_double(), dt);
+    tf2::Quaternion yaw_noise;
+    yaw_noise.setRPY(0.0, 0.0, heading_err);
+    tf2::Quaternion q = yaw_noise * enu_to_ned * q_enu * flu_to_frd;
+    q.normalize();
 
     sbg_driver::msg::SbgEkfQuat out_msg = sbg_driver::msg::SbgEkfQuat();
-
-    
+    out_msg.header.stamp = now;
+    out_msg.header.frame_id = "imu_link_ned";
+    out_msg.status.solution_mode = 4;
+    out_msg.status.attitude_valid = true;
+    out_msg.status.heading_valid = true;
 
     out_msg.quaternion.x = q.getX();
     out_msg.quaternion.y = q.getY();
@@ -115,10 +141,8 @@ private:
     double var_y = this->get_parameter("variance_y").as_double();
     double var_z = this->get_parameter("variance_z").as_double();
 
-    // Create Normal Distributions for noise (std_dev = sqrt(variance))
-    std::normal_distribution<double> noise_x(0.0, std::sqrt(var_x));
-    std::normal_distribution<double> noise_y(0.0, std::sqrt(var_y));
-    std::normal_distribution<double> noise_z(0.0, std::sqrt(var_z));
+    const double tau = this->get_parameter("gps_noise_tau").as_double();
+    const double dt = 0.02;  // timer_gps period
 
     // Extract Odometry positions (Assuming standard ENU: x=East, y=North, z=Up)
     double odom_x = latest_odom_->pose.pose.position.x;
@@ -126,9 +150,9 @@ private:
     double odom_z = latest_odom_->pose.pose.position.z;
 
     // Apply noise
-    double noisy_x = odom_x + noise_x(generator_);
-    double noisy_y = odom_y + noise_y(generator_);
-    double noisy_z = odom_z + noise_z(generator_);
+    double noisy_x = odom_x + gauss_markov(gps_bias_[0], std::sqrt(var_x), tau, dt);
+    double noisy_y = odom_y + gauss_markov(gps_bias_[1], std::sqrt(var_y), tau, dt);
+    double noisy_z = odom_z + gauss_markov(gps_bias_[2], std::sqrt(var_z), tau, dt);
 
     // Earth radius in meters
     const double R = 6378137.0; 
@@ -219,6 +243,20 @@ private:
     publisher_sbg_nav->publish(sbg_nav_msg);
   }
 
+  // First-order Gauss-Markov step: steady-state std sigma, correlation time tau.
+  // tau <= 0 gives white noise.
+  double gauss_markov(double & state, double sigma, double tau, double dt)
+  {
+    std::normal_distribution<double> w(0.0, 1.0);
+    if (tau <= 0.0) {
+      state = sigma * w(generator_);
+      return state;
+    }
+    const double a = std::exp(-dt / tau);
+    state = a * state + std::sqrt(1.0 - a * a) * sigma * w(generator_);
+    return state;
+  }
+
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subscription_;
   rclcpp::Publisher<sbg_driver::msg::SbgEkfQuat>::SharedPtr publisher_sbg_quat;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr publisher_distance;
@@ -228,6 +266,9 @@ private:
   nav_msgs::msg::Odometry::SharedPtr latest_odom_;
 
   std::default_random_engine generator_;
+  double gps_bias_[3] = {0.0, 0.0, 0.0};
+  double heading_bias_ = 0.0;
+  rclcpp::Time last_odom_time_{0, 0, RCL_ROS_TIME};
   rclcpp::Time start_time_;
   
   
