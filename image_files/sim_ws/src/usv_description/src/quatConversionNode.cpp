@@ -49,9 +49,12 @@ public:
     // A real INS position error wanders slowly (multipath, SBAS corrections) instead
     // of jumping at each fix: first-order Gauss-Markov with the variances above as its
     // steady-state variance. 0 gives the old white noise.
-    this->declare_parameter("gps_noise_tau", 60.0);          // [s] estimate, measure with a static bag
+    // [s] not measured yet: the 2026-11-13 bag lost 218 s of 316 s of SBG data.
+    // Record 10 min with the boat tied up (SIM_VISION.md in visionsystemx).
+    this->declare_parameter("gps_noise_tau", 60.0);
     // Slow heading bias (magnetometer / EKF heading). 1 deg moves a buoy at 20 m by 35 cm.
-    this->declare_parameter("heading_noise_std_deg", 0.3);
+    // 0.44 deg: SBG EKF yaw accuracy (1 sigma) in the 2026-11-13 bag, no dual-antenna heading.
+    this->declare_parameter("heading_noise_std_deg", 0.44);
     this->declare_parameter("heading_noise_tau", 30.0);       // [s]
 
     // The real SBG outputs its EKF solution at 200 Hz (log_ekf_nav: 1). 50 Hz keeps
