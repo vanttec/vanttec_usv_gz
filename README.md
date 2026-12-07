@@ -64,7 +64,7 @@ export ROS_DOMAIN_ID=<your_desired_id>
 The ros2 topics published by the simulation are designed to mimic the topics the physical USV publishes. Some notable topics are:
 
 1. /usv/left_thruster [std_msgs/msg/Float64] and /usv/right_thruster [std_msgs/msg/Float64]: thruster inputs to move the boat
-2. /beeblebrox/video [sensor_msgs/msg/Image]: rgb camera positioned in the same place as real zed x mini. (although with no depth capabilities)
+2. /sim/camera/image_raw [sensor_msgs/msg/Image] and /sim/camera/camera_info: RGB camera like the real Logitech C920 (1280x720, 30 Hz). /sim/lidar/points [sensor_msgs/msg/PointCloud2]: LiDAR like the real VLP-16. /sim/camera/boxes [vision_msgs/msg/Detection2DArray]: ground-truth boxes of the buoys. The visionsystemx sim vision launch turns these into the real boat topics (/bebblebrox/video, /velodyne_points). See "Vision simulation" below.
 3. /sbg/ekf_quat [sbg_driver/msg/SbgEkfQuat], /imu/nav_sat_fix [sensor_msgs/msg/NavSatFix], and more Sbg topics recreating real INS measurements while deployed
 
 To see all ros2 topics available, simply run the following command on your host machine (Assuming you have the ROS_DOMAIN_ID setup correctly)
@@ -73,4 +73,18 @@ To see all ros2 topics available, simply run the following command on your host 
 ros2 topic list -t
 ```
 
-Have fun!!
+
+## Vision simulation
+
+The world `vision_course.sdf` is a RoboBoat-like course for the vision stack: red and green gates, yellow obstacles, and other buoys, all as top-level models with semantic labels.
+
+1. Start the container with `./start_container.sh`. The script mounts `image_files/sim_ws/src/usv_description` from the host and sets `GZ_PARTITION=vanttec`.
+2. In the container, start Gazebo with the course:
+
+   ```
+   ros2 launch usv_description gazebo_launch.py world:=vision_course.sdf
+   ```
+
+3. In the `vanttec-dev` container, start the vision stack. The procedure is in `visionsystemx/SIM_VISION.md` of the vanttec_usv repository.
+
+The sim INS node (`quat_conversion_node`) publishes the attitude in NED like the real SBG, at 50 Hz. Its position and heading errors drift slowly, like a real INS. The parameters `variance_x`, `variance_y`, `variance_z`, `gps_noise_tau`, `heading_noise_std_deg` and `heading_noise_tau` set these errors.

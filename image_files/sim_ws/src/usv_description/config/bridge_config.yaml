@@ -1,13 +1,27 @@
----
-- ros_topic_name: "/beeblebrox/video"
+# Raw sensors go to /sim/*. visionsystemx sim_sensor_degrader.py adds the
+# real-world problems and republishes them on the real boat topics
+# (/bebblebrox/video, /bebblebrox/video/camera_info, /velodyne_points).
+- ros_topic_name: "/sim/camera/image_raw"
   gz_topic_name: "/zed_rgb/image"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
-- ros_topic_name: "/velodyne_points"
+- ros_topic_name: "/sim/camera/camera_info"
+  gz_topic_name: "/zed_rgb/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/sim/lidar/points"
   gz_topic_name: "/lidar/points"
   ros_type_name: "sensor_msgs/msg/PointCloud2"
   gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS
+# Ground truth for the sim detector only, never used by the boat stack.
+# (Ground-truth poses are read straight from Gazebo: the bridge drops model names.)
+- ros_topic_name: "/sim/camera/boxes"
+  gz_topic_name: "/zed_rgb/boxes"
+  ros_type_name: "vision_msgs/msg/Detection2DArray"
+  gz_type_name: "gz.msgs.AnnotatedAxisAligned2DBox_V"
   direction: GZ_TO_ROS
 - ros_topic_name: "/gz/odometry"
   gz_topic_name: "/gz_sim/odometry"

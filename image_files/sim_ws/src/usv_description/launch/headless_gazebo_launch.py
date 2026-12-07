@@ -34,10 +34,12 @@ def generate_launch_description():
 
     # Launch Gazebo with command
     #  Useful if user has different versions of Gazebo
+    # world:=vision_course.sdf loads the vision test course
+    world_arg = DeclareLaunchArgument('world', default_value='waves.sdf')
     world_path = PathJoinSubstitution(
-        [pkg_usv_description, 'worlds', 'waves.sdf'])
+        [pkg_usv_description, 'worlds', LaunchConfiguration('world')])
     gz_sim = ExecuteProcess(
-        cmd=['gz', 'sim', '-v', '4', '-rs', world_path],
+        cmd=['gz', 'sim', '-v', '4', '-rs', '--headless-rendering', world_path],
         output='screen',
         additional_env={
             'GZ_IP': '127.0.0.1'
@@ -108,6 +110,7 @@ def generate_launch_description():
                         )
 
     return LaunchDescription([
+        world_arg,
         gz_sim,
         # custom_bridge,
         # usv_launchfile,
