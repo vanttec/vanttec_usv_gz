@@ -107,9 +107,19 @@ private:
     sbg_driver::msg::SbgEkfQuat out_msg = sbg_driver::msg::SbgEkfQuat();
     out_msg.header.stamp = now;
     out_msg.header.frame_id = "imu_link_ned";
-    out_msg.status.solution_mode = 4;
+    // Status fields like the real SBG (from main, 98a28b7)
+    out_msg.status.solution_mode = 4; // 4 = NAV_POSITION (Valid Navigation Solution)
+    out_msg.status.position_valid = true;
+    out_msg.status.velocity_valid = true;
     out_msg.status.attitude_valid = true;
     out_msg.status.heading_valid = true;
+    out_msg.status.mag_ref_used = true; // Using magnetometer heading over gps
+    out_msg.status.gps1_pos_used = true;
+    out_msg.status.gps1_vel_used = true;
+    out_msg.status.gps1_hdt_used = false; // GPS heading does not work consistently in the real world
+    out_msg.status.gps2_pos_used = false;
+    out_msg.status.gps2_vel_used = false;
+    out_msg.status.gps2_hdt_used = false;
 
     out_msg.quaternion.x = q.getX();
     out_msg.quaternion.y = q.getY();
