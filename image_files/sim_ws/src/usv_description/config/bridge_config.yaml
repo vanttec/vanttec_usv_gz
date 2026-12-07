@@ -1,6 +1,13 @@
 # Raw sensors go to /sim/*. visionsystemx sim_sensor_degrader.py adds the
 # real-world problems and republishes them on the real boat topics
 # (/bebblebrox/video, /bebblebrox/video/camera_info, /velodyne_points).
+# Sim clock: visionsystemx sim_vision.launch.py runs its nodes on it
+# (use_sim_time), so sensor delays are in world time at any real-time factor.
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
 - ros_topic_name: "/sim/camera/image_raw"
   gz_topic_name: "/zed_rgb/image"
   ros_type_name: "sensor_msgs/msg/Image"
