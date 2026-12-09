@@ -42,20 +42,24 @@ public:
     this->declare_parameter("ref_lon", -82.45251868595196);
     this->declare_parameter("ref_alt", -20.740567168107255);
     
-    // Extracted variances from gps measurements (based on SBG performance)
-    this->declare_parameter("variance_x", 0.28);
-    this->declare_parameter("variance_y", 0.30);
+    // [m^2] Measured: 10 min with the boat tied at the dock (2026-12-08 still_dock_2
+    // bag, GNSS fix, no data lost): position std 0.29 m north, 0.28 m east. The boat
+    // moves a little at the dock, so this is an upper bound of the INS error.
+    this->declare_parameter("variance_x", 0.084);
+    this->declare_parameter("variance_y", 0.080);
     this->declare_parameter("variance_z", 3.50);
     // A real INS position error wanders slowly (multipath, SBAS corrections) instead
     // of jumping at each fix: first-order Gauss-Markov with the variances above as its
     // steady-state variance. 0 gives the old white noise.
-    // [s] not measured yet: the 2026-11-13 bag lost 218 s of 316 s of SBG data.
-    // Record 10 min with the boat tied up (SIM_VISION.md in visionsystemx).
-    this->declare_parameter("gps_noise_tau", 60.0);
+    // [s] Measured in the same bag: the autocorrelation falls to 1/e after 8.4 s
+    // (north) and 9.8 s (east).
+    this->declare_parameter("gps_noise_tau", 9.0);
     // Slow heading bias (magnetometer / EKF heading). 1 deg moves a buoy at 20 m by 35 cm.
     // 0.44 deg: SBG EKF yaw accuracy (1 sigma) in the 2026-11-13 bag, no dual-antenna heading.
     this->declare_parameter("heading_noise_std_deg", 0.44);
-    this->declare_parameter("heading_noise_tau", 30.0);       // [s]
+    // [s] Not measured: at the dock the yaw moved 3 deg in 3 min, but the boat swung
+    // on its lines, so the bag cannot separate the INS error from real motion.
+    this->declare_parameter("heading_noise_tau", 30.0);
 
     // The real SBG outputs its EKF solution at 200 Hz (log_ekf_nav: 1). 50 Hz keeps
     // the pose fresh enough that detections are not placed with a stale pose.
