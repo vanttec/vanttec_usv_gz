@@ -39,17 +39,20 @@
         <update_rate>200</update_rate>
       </sensor>
 
+      <!-- VLP-16 like the real boat: 16 rings over +-15 deg, 0.2 deg steps at 10 Hz,
+           100 m range, ~1.5 cm range noise. Pose keeps the real mount offset to the
+           camera (LiDAR ~10 cm behind and ~11 cm above), see visionsystemx fusion_sim.yaml. -->
       <sensor name='gpu_lidar' type='gpu_lidar'>
-        <pose>0.2 0.0 0.55 0 0 0</pose>
+        <pose>0.45 0.0 0.36 0 0 0</pose>
         <topic>lidar</topic>
         <update_rate>10</update_rate>
         <lidar>
           <scan>
             <horizontal>
-              <samples>640</samples>
+              <samples>1800</samples>
               <resolution>1</resolution>
-              <min_angle>-3.14</min_angle>
-              <max_angle>3.14</max_angle>
+              <min_angle>-3.14159</min_angle>
+              <max_angle>3.14159</max_angle>
             </horizontal>
             <vertical>
               <samples>16</samples>
@@ -59,10 +62,15 @@
             </vertical>
           </scan>
           <range>
-            <min>0.08</min>
-            <max>40.0</max>
-            <resolution>0.01</resolution>
+            <min>0.4</min>
+            <max>100.0</max>
+            <resolution>0.003</resolution>
           </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.015</stddev>
+          </noise>
           <visibility_mask>4294967293</visibility_mask>
         </lidar>
         <alwaysOn>1</alwaysOn>
@@ -76,23 +84,55 @@
         </plugin>
       </sensor>
 
+      <!-- Logitech C920 like the real boat: 1280x720 at 30 Hz, fx = 931 px
+           (config/webcam_calibration.yaml) -> horizontal_fov = 2*atan(640/931.46).
+           Sensor noise here; blur, exposure, JPEG, latency and drops are added by
+           visionsystemx sim_sensor_degrader.py. -->
       <sensor name="camera" type="camera">
         <pose>0.55 0 0.25 0 0 0</pose>
         <camera>
-          <horizontal_fov>1.047</horizontal_fov>
+          <horizontal_fov>1.2036</horizontal_fov>
           <image>
-            <width>1920</width>
-            <height>1080</height>
+            <width>1280</width>
+            <height>720</height>
           </image>
           <clip>
             <near>0.1</near>
-            <far>100</far>
+            <far>120</far>
           </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
         </camera>
         <always_on>1</always_on>
         <update_rate>30</update_rate>
         <visualize>true</visualize>
         <topic>zed_rgb/image</topic>
+      </sensor>
+
+      <!-- Ground-truth 2D boxes from the same viewpoint as the camera, occlusion
+           aware (visible_2d). Buoys carry a gz-sim-label-system label = YOLO class + 1.
+           visionsystemx sim_bbox_detector.py turns these into noisy YOLO detections. -->
+      <sensor name="boundingbox_camera" type="boundingbox_camera">
+        <pose>0.55 0 0.25 0 0 0</pose>
+        <camera>
+          <box_type>visible_2d</box_type>
+          <horizontal_fov>1.2036</horizontal_fov>
+          <image>
+            <width>1280</width>
+            <height>720</height>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>120</far>
+          </clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+        <visualize>false</visualize>
+        <topic>zed_rgb/boxes</topic>
       </sensor>
 
     </link>

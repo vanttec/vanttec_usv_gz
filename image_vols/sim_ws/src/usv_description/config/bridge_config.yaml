@@ -1,5 +1,5 @@
 ---
-- ros_topic_name: "/beeblebrox/video"
+- ros_topic_name: "/bebblebrox/video"
   gz_topic_name: "/zed_rgb/image"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"

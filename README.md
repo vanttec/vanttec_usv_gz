@@ -96,7 +96,7 @@ Have fun!!
 The ros2 topics published by the simulation are designed to mimic the topics the physical USV publishes. Some notable topics are:
 
 1. /usv/left_thruster [std_msgs/msg/Float64] and /usv/right_thruster [std_msgs/msg/Float64]: thruster inputs to move the boat
-2. /beeblebrox/video [sensor_msgs/msg/Image]: rgb camera positioned in the same place as real zed x mini. (although with no depth capabilities)
+2. /sim/camera/image_raw [sensor_msgs/msg/Image] and /sim/camera/camera_info: RGB camera like the real Logitech C920 (1280x720, 30 Hz). /sim/lidar/points [sensor_msgs/msg/PointCloud2]: LiDAR like the real VLP-16. /sim/camera/boxes [vision_msgs/msg/Detection2DArray]: ground-truth boxes of the buoys. The visionsystemx sim vision launch turns these into the real boat topics (/bebblebrox/video, /velodyne_points). See "Vision simulation" below.
 3. /sbg/ekf_quat [sbg_driver/msg/SbgEkfQuat], /imu/nav_sat_fix [sensor_msgs/msg/NavSatFix], and more Sbg topics recreating real INS measurements while deployed
 
 To see all ros2 topics available, simply run the following command on your host machine (Assuming you have the ROS_DOMAIN_ID setup correctly)
@@ -113,3 +113,18 @@ cd /root/sim_ws
 colcon build
 source ./install/setup.bash
 ```
+
+## Vision simulation
+
+The world `vision_course.sdf` is a RoboBoat-like course for the vision stack: red and green gates, yellow obstacles, and other buoys. Each buoy carries a semantic label, so a bounding-box camera on the boat gives ground-truth boxes.
+
+The vision simulation uses its own bridge, `bridge_vision_config.yaml`. It sends the raw camera and LiDAR to `/sim/*`, adds the box camera and `/clock`, and keeps the other topics of `bridge_config.yaml`. The visionsystemx node `sim_sensor_degrader.py` then adds real-world camera and LiDAR problems and republishes on the boat topics.
+
+1. Start the container with `./nvidia_start_container.sh` or `./start_container.sh`. Both scripts set `GZ_PARTITION=vanttec`.
+2. In the container, build and source the workspace, then start Gazebo with the course and the vision bridge:
+
+   ```
+   ros2 launch usv_description gazebo_launch.py world:=vision_course.sdf bridge:=bridge_vision_config.yaml
+   ```
+
+3. In the `vanttec-dev` container, start the vision stack. The procedure is in `visionsystemx/SIM_VISION.md` of the vanttec_usv repository.
