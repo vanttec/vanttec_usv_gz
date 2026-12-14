@@ -18,6 +18,7 @@ from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch_ros.parameter_descriptions import ParameterValue
 from launch.actions import IncludeLaunchDescription
 from launch.actions import ExecuteProcess
 from launch.conditions import IfCondition
@@ -97,6 +98,9 @@ def generate_launch_description():
         package='usv_description',
         executable='quat_conversion_node',
         output='screen',
+        parameters=[{
+            'ins_noise': ParameterValue(LaunchConfiguration('ins_noise'), value_type=bool)
+        }],
     )
 
     
@@ -112,6 +116,9 @@ def generate_launch_description():
         # custom_bridge,
         # usv_launchfile,
         bridge,
+        DeclareLaunchArgument(
+            'ins_noise', default_value='false',
+            description='true: slow INS drift (position and heading). false: the old white noise.'),
         quat_converter,
         # rviz,
         # cam_world_tf,

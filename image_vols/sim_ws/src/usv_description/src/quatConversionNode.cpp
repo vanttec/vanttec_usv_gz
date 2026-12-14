@@ -1,5 +1,7 @@
 #include <functional>
 #include <memory>
+#include <algorithm>
+#include <cmath>
 #include <random>
 #include <sbg_driver/msg/detail/sbg_ekf_nav__struct.hpp>
 #include <sbg_driver/msg/detail/sbg_ekf_quat__struct.hpp>
@@ -56,6 +58,26 @@ public:
     this->declare_parameter("variance_x", 0.0028);
     this->declare_parameter("variance_y", 0.0030);
     this->declare_parameter("variance_z", 3.50);
+
+    // INS drift toggle. Off by default: the node then behaves as before this change.
+    // On: the position error wanders slowly instead of jumping at each fix
+    // (first-order Gauss-Markov), and the heading in /sbg/ekf_quat gets a slow bias.
+    // You can switch it live: ros2 param set /quat_conversion_node ins_noise true
+    this->declare_parameter("ins_noise", false);
+    // [m^2] Measured: 10 min with the boat tied at the dock (2026-12-08 still_dock_2
+    // bag, GNSS fix): position std 0.29 m north, 0.28 m east. The boat moves a little
+    // at the dock, so this is an upper bound of the INS error.
+    this->declare_parameter("drift_variance_x", 0.084);
+    this->declare_parameter("drift_variance_y", 0.080);
+    // [s] Measured in the same bag: the autocorrelation falls to 1/e after 8.4 s
+    // (north) and 9.8 s (east).
+    this->declare_parameter("drift_tau", 9.0);
+    // 0.44 deg: SBG EKF yaw accuracy (1 sigma) in the 2026-11-13 bag, no dual-antenna
+    // heading. 1 deg moves a buoy at 20 m by 35 cm.
+    this->declare_parameter("heading_noise_std_deg", 0.44);
+    // [s] Not measured: at the dock the boat swung on its lines, so the bag cannot
+    // separate the INS error from real motion.
+    this->declare_parameter("heading_noise_tau", 30.0);
 
     timer_gps = this->create_wall_timer(
       100ms, std::bind(&QuatConversionNode::gps_callback, this)
@@ -147,20 +169,31 @@ void imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg) {
       double var_y = this->get_parameter("variance_y").as_double();
       double var_z = this->get_parameter("variance_z").as_double();
 
-      // Create Normal Distributions for noise (std_dev = sqrt(variance))
-      std::normal_distribution<double> noise_x(0.0, std::sqrt(var_x));
-      std::normal_distribution<double> noise_y(0.0, std::sqrt(var_y));
-      std::normal_distribution<double> noise_z(0.0, std::sqrt(var_z));
-
       // Extract Odometry positions (Assuming standard ENU: x=East, y=North, z=Up)
       double odom_x = latest_odom_->pose.pose.position.x;
       double odom_y = latest_odom_->pose.pose.position.y;
       double odom_z = latest_odom_->pose.pose.position.z;
 
-      // Apply noise
-      double noisy_x = odom_x + noise_x(generator_);
-      double noisy_y = odom_y + noise_y(generator_);
-      double noisy_z = odom_z + noise_z(generator_);
+      double noisy_x, noisy_y, noisy_z;
+      if (this->get_parameter("ins_noise").as_bool()) {
+        // Slow drift. The reported covariance follows the drift variance.
+        var_x = this->get_parameter("drift_variance_x").as_double();
+        var_y = this->get_parameter("drift_variance_y").as_double();
+        const double tau = this->get_parameter("drift_tau").as_double();
+        const double dt = (current_time - last_gps).seconds();
+        noisy_x = odom_x + gauss_markov(gps_bias_[0], std::sqrt(var_x), tau, dt);
+        noisy_y = odom_y + gauss_markov(gps_bias_[1], std::sqrt(var_y), tau, dt);
+        noisy_z = odom_z + gauss_markov(gps_bias_[2], std::sqrt(var_z), tau, dt);
+      } else {
+        // Toggle off: white noise, as before. The drift starts again from zero.
+        gps_bias_[0] = gps_bias_[1] = gps_bias_[2] = 0.0;
+        std::normal_distribution<double> noise_x(0.0, std::sqrt(var_x));
+        std::normal_distribution<double> noise_y(0.0, std::sqrt(var_y));
+        std::normal_distribution<double> noise_z(0.0, std::sqrt(var_z));
+        noisy_x = odom_x + noise_x(generator_);
+        noisy_y = odom_y + noise_y(generator_);
+        noisy_z = odom_z + noise_z(generator_);
+      }
 
       // Earth radius in meters
       const double R = 6378137.0; 
@@ -289,7 +322,22 @@ void imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg) {
     q_flu_to_frd.setRPY(M_PI, 0.0, 0.0);
 
     // Apply the rotations to convert the quaternion
-    tf2::Quaternion q_ned = q_enu_to_ned * q_enu * q_flu_to_frd;
+    // Slow heading bias, only with the INS drift toggle on.
+    const rclcpp::Time stamp = msg->header.stamp;
+    double heading_err = 0.0;
+    if (this->get_parameter("ins_noise").as_bool()) {
+      const double dt = last_odom_stamp_.nanoseconds() ? (stamp - last_odom_stamp_).seconds() : 0.0;
+      heading_err = gauss_markov(heading_bias_,
+        this->get_parameter("heading_noise_std_deg").as_double() * M_PI / 180.0,
+        this->get_parameter("heading_noise_tau").as_double(), dt);
+    } else {
+      heading_bias_ = 0.0;
+    }
+    last_odom_stamp_ = stamp;
+    tf2::Quaternion yaw_noise;
+    yaw_noise.setRPY(0.0, 0.0, heading_err);
+
+    tf2::Quaternion q_ned = yaw_noise * q_enu_to_ned * q_enu * q_flu_to_frd;
     q_ned.normalize(); // Good practice to prevent compounding floating point drift
 
     // 4. Populate the SBG message
@@ -330,6 +378,20 @@ void imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg) {
 
   }
 
+  // First-order Gauss-Markov step: steady-state std sigma, correlation time tau.
+  // tau <= 0 gives white noise.
+  double gauss_markov(double & state, double sigma, double tau, double dt)
+  {
+    std::normal_distribution<double> w(0.0, 1.0);
+    if (tau <= 0.0) {
+      state = sigma * w(generator_);
+      return state;
+    }
+    const double a = std::exp(-std::max(dt, 0.0) / tau);
+    state = a * state + std::sqrt(1.0 - a * a) * sigma * w(generator_);
+    return state;
+  }
+
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr subscription_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr subscription_enu_imu;
   rclcpp::Publisher<sbg_driver::msg::SbgEkfQuat>::SharedPtr publisher_sbg_quat;
@@ -342,6 +404,9 @@ void imu_callback(const sensor_msgs::msg::Imu::SharedPtr msg) {
   std::default_random_engine generator_;
   rclcpp::Time current_time;
   rclcpp::Time last_gps;
+  rclcpp::Time last_odom_stamp_;
+  double gps_bias_[3] = {0.0, 0.0, 0.0};
+  double heading_bias_ = 0.0;
   
   
 };
