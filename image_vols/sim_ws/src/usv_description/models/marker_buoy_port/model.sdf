@@ -260,9 +260,9 @@
             <underwater_surface>0</underwater_surface>
         </markers>
       </plugin>
-      <!-- Semantic label for the sim bounding-box camera: SARASOTA YOLO class 4 + 1 (0 is background) -->
+      <!-- Semantic label for the sim bounding-box camera: YOLO class 6 red_pole + 1 (0 is background). This model is red. -->
     <plugin filename="gz-sim-label-system" name="gz::sim::systems::Label">
-      <label>5</label>
+      <label>7</label>
     </plugin>
   </model>
 </sdf>
