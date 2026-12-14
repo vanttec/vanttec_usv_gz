@@ -6,5 +6,8 @@ sudo docker run -it \
   --rm \
   -e DISPLAY=$DISPLAY \
   -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
+  -e GZ_PARTITION=vanttec \
   -v ./image_vols/sim_ws:/root/sim_ws \
   usv-gz:latest
+# GZ_PARTITION must match gz_partition in visionsystemx sim_vision.launch.py
+# (ground-truth buoy poses and Gazebo markers for the vision simulation).

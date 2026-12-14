@@ -1,0 +1,56 @@
+# Bridge for the vision simulation (visionsystemx SIM_VISION.md):
+#   ros2 launch usv_description gazebo_launch.py world:=vision_course.sdf bridge:=bridge_vision_config.yaml
+# The default bridge_config.yaml sends the camera and LiDAR straight to the boat topics.
+#
+# Sim clock: visionsystemx sim_vision.launch.py runs its nodes on it
+# (use_sim_time), so sensor delays are in world time at any real-time factor.
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+# Raw sensors go to /sim/*. visionsystemx sim_sensor_degrader.py adds the
+# real-world problems and republishes them on the real boat topics
+# (/bebblebrox/video, /bebblebrox/video/camera_info, /velodyne_points).
+- ros_topic_name: "/sim/camera/image_raw"
+  gz_topic_name: "/zed_rgb/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/sim/camera/camera_info"
+  gz_topic_name: "/zed_rgb/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/sim/lidar/points"
+  gz_topic_name: "/lidar/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS
+# Ground truth for the sim detector only, never used by the boat stack.
+# (Ground-truth poses are read straight from Gazebo: the bridge drops model names.)
+- ros_topic_name: "/sim/camera/boxes"
+  gz_topic_name: "/zed_rgb/boxes"
+  ros_type_name: "vision_msgs/msg/Detection2DArray"
+  gz_type_name: "gz.msgs.AnnotatedAxisAligned2DBox_V"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/gz/odometry"
+  gz_topic_name: "/gz_sim/odometry"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.OdometryWithCovariance"
+  direction: GZ_TO_ROS
+- ros_topic_name: "/imu/data_enu"
+  gz_topic_name: "/world/waves/model/vtec_s4/link/base_link/sensor/imu/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+# ------ ros to gz (commands)
+- ros_topic_name: "/usv/left_thruster"
+  gz_topic_name: "/model/vtec_s4/joint/left_engine_propeller_joint/cmd_thrust"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ
+- ros_topic_name: "/usv/right_thruster"
+  gz_topic_name: "/model/vtec_s4/joint/right_engine_propeller_joint/cmd_thrust"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  direction: ROS_TO_GZ

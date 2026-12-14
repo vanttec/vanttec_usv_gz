@@ -34,8 +34,12 @@ def generate_launch_description():
 
     # Launch Gazebo with command
     #  Useful if user has different versions of Gazebo
+    # world:=vision_course.sdf loads the vision test course
+    world_arg = DeclareLaunchArgument('world', default_value='waves.sdf')
+    # bridge:=bridge_vision_config.yaml for the vision simulation (raw sensors on /sim/*, /clock)
+    bridge_arg = DeclareLaunchArgument('bridge', default_value='bridge_config.yaml')
     world_path = PathJoinSubstitution(
-        [pkg_usv_description, 'worlds', 'waves.sdf'])
+        [pkg_usv_description, 'worlds', LaunchConfiguration('world')])
     gz_sim = ExecuteProcess(
         cmd=['gz', 'sim', '-v', '4', '-r', world_path],
         output='screen',
@@ -89,7 +93,8 @@ def generate_launch_description():
             'GZ_IP': '127.0.0.1',
         },
         parameters=[{
-            'config_file': os.path.join(pkg_usv_description, 'config', 'bridge_config.yaml')
+            'config_file': PathJoinSubstitution(
+                [pkg_usv_description, 'config', LaunchConfiguration('bridge')])
         }]
     )
     
@@ -108,6 +113,8 @@ def generate_launch_description():
                         )
 
     return LaunchDescription([
+        world_arg,
+        bridge_arg,
         gz_sim,
         # custom_bridge,
         # usv_launchfile,

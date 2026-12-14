@@ -1,0 +1,141 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <world name="waves">
+    <plugin filename="gz-sim-physics-system"
+            name="gz::sim::systems::Physics">
+        <engine>
+          <filename>gz-physics-dartsim-plugin</filename>
+        </engine>
+    </plugin>
+    <physics name="default_physics" type="dart">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+      
+      <dart>
+        <collision_detector>ode</collision_detector>    
+        <solver>
+          <solver_type>dantzig</solver_type>
+        </solver>
+      </dart>
+
+    </physics>
+
+
+    <plugin filename="gz-sim-sensors-system"
+            name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+      <background_color>0.8 0.8 0.8</background_color>
+    </plugin>
+    <plugin filename="gz-sim-scene-broadcaster-system"
+            name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+    <plugin filename="gz-sim-user-commands-system"
+            name="gz::sim::systems::UserCommands">
+    </plugin>
+    <plugin filename="gz-sim-imu-system"
+            name="gz::sim::systems::Imu">
+    </plugin>
+
+    <scene>
+      <ambient>1.0 1.0 1.0</ambient>
+      <background>0.8 0.8 0.8</background>
+      <sky></sky>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.6 0.6 0.6 1</specular>
+      <direction>-0.85 0.15 -0.35</direction>
+    </light>
+
+    <include>
+      <pose>0 0 0 0 0 0</pose>
+      <uri>calm_waves</uri>
+    </include>
+
+    <!-- Vision test course. Every buoy is a top-level named model, so
+         /world/waves/pose/info gives its ground-truth pose directly
+         (visionsystemx sim_vision_eval.py). Layout follows RoboBoat Task 1:
+         red/green gates 2.4 m wide, 6 to 20 m apart, yellow obstacles inside. -->
+    <include>
+      <name>gate1_red</name>
+      <pose>8.0 1.2 0 0 0 0</pose>
+      <uri>marker_buoy_port</uri>
+    </include>
+    <include>
+      <name>gate1_green</name>
+      <pose>8.0 -1.2 0 0 0 0</pose>
+      <uri>marker_buoy_starboard</uri>
+    </include>
+    <include>
+      <name>obstacle_yellow_1</name>
+      <pose>14.0 0.4 0 0 0 0</pose>
+      <uri>round_buoy_yellow</uri>
+    </include>
+    <include>
+      <name>gate2_red</name>
+      <pose>20.0 2.8 0 0 0 0</pose>
+      <uri>marker_buoy_port</uri>
+    </include>
+    <include>
+      <name>gate2_green</name>
+      <pose>20.0 0.4 0 0 0 0</pose>
+      <uri>marker_buoy_starboard</uri>
+    </include>
+    <include>
+      <name>black_1</name>
+      <pose>24.0 -4.0 0 0 0 0</pose>
+      <uri>round_buoy_black</uri>
+    </include>
+    <include>
+      <name>obstacle_yellow_2</name>
+      <pose>28.0 1.0 0 0 0 0</pose>
+      <uri>round_buoy_yellow</uri>
+    </include>
+    <include>
+      <name>gate3_red</name>
+      <pose>35.0 0.2 0 0 0 0</pose>
+      <uri>marker_buoy_port</uri>
+    </include>
+    <include>
+      <name>gate3_green</name>
+      <pose>35.0 -2.2 0 0 0 0</pose>
+      <uri>marker_buoy_starboard</uri>
+    </include>
+    <include>
+      <name>blue_1</name>
+      <pose>40.0 5.0 0 0 0 0</pose>
+      <uri>round_buoy_blue</uri>
+    </include>
+    <include>
+      <name>red_round_1</name>
+      <pose>45.0 -3.0 0 0 0 0</pose>
+      <uri>round_buoy_red</uri>
+    </include>
+    <include>
+      <name>green_round_1</name>
+      <pose>45.0 -6.0 0 0 0 0</pose>
+      <uri>round_buoy_green</uri>
+    </include>
+    <include>
+      <name>gate4_red</name>
+      <pose>55.0 1.2 0 0 0 0</pose>
+      <uri>marker_buoy_port</uri>
+    </include>
+    <include>
+      <name>gate4_green</name>
+      <pose>55.0 -1.2 0 0 0 0</pose>
+      <uri>marker_buoy_starboard</uri>
+    </include>
+
+    <include>
+      <pose>0 0 0.3 0 0 0</pose>
+      <uri>model://vtec_s4</uri>
+      <name>vtec_s4</name>
+    </include>
+  </world>
+</sdf>
